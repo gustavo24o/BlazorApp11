@@ -1,0 +1,213 @@
+﻿@page "/productos"
+@using System.ComponentModel.DataAnnotations
+
+<h3 class="text-center text-primary mb-4">Administración de Productos</h3>
+
+<div class="card shadow-sm p-4 border-0 rounded-3">
+    <EditForm Model="@nuevoProducto" OnValidSubmit="@GuardarProducto">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">N° Inventario</label>
+                <InputNumber @bind-Value="nuevoProducto.NumeroInventario" class="form-control form-control-sm" />
+                <ValidationMessage For="@(() => nuevoProducto.NumeroInventario)" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Nombre</label>
+                <InputText @bind-Value="nuevoProducto.Nombre" class="form-control form-control-sm" />
+                <ValidationMessage For="@(() => nuevoProducto.Nombre)" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Departamento</label>
+                <InputSelect @bind-Value="nuevoProducto.Departamento" class="form-select form-select-sm">
+                    <option value="">-- Selecciona --</option>
+                    @foreach (var d in departamentos)
+                    {
+                        <option value="@d">@d</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="@(() => nuevoProducto.Departamento)" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger mt-3 py-2">@mensajeError</div>
+        }
+
+        <div class="mt-4 text-center">
+            @if (modoEdicion)
+            {
+                <button type="button" class="btn btn-success btn-sm me-2" @onclick="ActualizarProducto">Actualizar</button>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="CancelarEdicion">Cancelar</button>
+            }
+            else
+            {
+                <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            }
+
+            <button type="button" class="btn btn-outline-info btn-sm ms-3" @onclick="AlternarVista">
+                @(mostrarExistencias ? "Ver Lista" : "Ver Existencias")
+            </button>
+        </div>
+    </EditForm>
+</div>
+
+<hr class="my-4" />
+
+@if (!mostrarExistencias)
+{
+    <h5 class="text-center text-secondary mb-3">Lista de Productos</h5>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle text-center">
+            <thead class="table-light">
+                <tr>
+                    <th>N° Inventario</th>
+                    <th>Nombre</th>
+                    <th>Departamento</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (productos.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-muted">Sin productos registrados</td></tr>
+                }
+                else
+                {
+                    @foreach (var p in productos)
+                    {
+                        <tr>
+                            <td>@p.NumeroInventario</td>
+                            <td>@p.Nombre</td>
+                            <td>@p.Departamento</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning me-2" @onclick="() => EditarProducto(p)">Editar</button>
+                                <button class="btn btn-sm btn-danger" @onclick="() => EliminarProducto(p)">Eliminar</button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <h5 class="text-center text-secondary mb-3">Existencias por Departamento</h5>
+
+    <div class="table-responsive">
+        <table class="table table-hover text-center align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Departamento</th>
+                    <th>Cantidad</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (productos.Count == 0)
+                {
+                    <tr><td colspan="2" class="text-muted">Sin registros</td></tr>
+                }
+                else
+                {
+                    @foreach (var grupo in productos.GroupBy(p => p.Departamento))
+                    {
+                        <tr>
+                            <td>@grupo.Key</td>
+                            <td>@grupo.Count()</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    public class Producto
+    {
+        [Required(ErrorMessage = "El número de inventario es obligatorio.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Debe ser un número positivo.")]
+        public int NumeroInventario { get; set; }
+
+        [Required(ErrorMessage = "El nombre es obligatorio.")]
+        [StringLength(200, ErrorMessage = "Máximo 200 caracteres.")]
+        public string Nombre { get; set; }
+
+        [Required(ErrorMessage = "Seleccione un departamento.")]
+        public string Departamento { get; set; }
+    }
+
+    private List<Producto> productos = new();
+    private Producto nuevoProducto = new();
+    private bool modoEdicion = false;
+    private bool mostrarExistencias = false;
+    private string mensajeError = string.Empty;
+    private List<string> departamentos = new() { "Frutas", "Verduras", "Lácteos" };
+
+    private void GuardarProducto()
+    {
+        if (productos.Any(p => p.NumeroInventario == nuevoProducto.NumeroInventario))
+        {
+            mensajeError = "Este número de inventario ya existe.";
+            return;
+        }
+
+        productos.Add(new Producto
+        {
+            NumeroInventario = nuevoProducto.NumeroInventario,
+            Nombre = nuevoProducto.Nombre,
+            Departamento = nuevoProducto.Departamento
+        });
+
+        mensajeError = string.Empty;
+        nuevoProducto = new Producto();
+    }
+
+    private void EditarProducto(Producto producto)
+    {
+        nuevoProducto = new Producto
+        {
+            NumeroInventario = producto.NumeroInventario,
+            Nombre = producto.Nombre,
+            Departamento = producto.Departamento
+        };
+        modoEdicion = true;
+    }
+
+    private void ActualizarProducto()
+    {
+        var existente = productos.FirstOrDefault(p => p.NumeroInventario == nuevoProducto.NumeroInventario);
+        if (existente != null)
+        {
+            existente.Nombre = nuevoProducto.Nombre;
+            existente.Departamento = nuevoProducto.Departamento;
+        }
+        modoEdicion = false;
+        mensajeError = string.Empty;
+        nuevoProducto = new Producto();
+    }
+
+    private void CancelarEdicion()
+    {
+        modoEdicion = false;
+        mensajeError = string.Empty;
+        nuevoProducto = new Producto();
+    }
+
+    private void EliminarProducto(Producto producto)
+    {
+        productos.Remove(producto);
+    }
+
+    private void AlternarVista()
+    {
+        mostrarExistencias = !mostrarExistencias;
+    }
+}
